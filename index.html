@@ -94,7 +94,7 @@ p,li,dd{text-wrap:pretty}
 .face{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .title{--in:clamp(20px,2.6vw,40px);display:flex;flex-direction:column;min-height:clamp(440px,calc(100svh - 186px),900px);padding:clamp(16px,2.9svh,44px) var(--in) 0 var(--pad)}
 .avail{font-weight:500}
-h1{font-weight:640;font-size:var(--t-h1);line-height:1.02;letter-spacing:-.025em;margin:clamp(10px,2svh,26px) 0 auto;animation:uncover 1s cubic-bezier(.2,.7,.1,1) both}
+h1{font-weight:640;font-size:var(--t-h1);line-height:1.02;letter-spacing:-.025em;margin:clamp(10px,2svh,26px) 0 auto;animation:uncover 2s cubic-bezier(.45,.05,.35,1) both}
 @keyframes uncover{from{clip-path:inset(-5% 100% -20% 0)}to{clip-path:inset(-5% -5% -20% 0)}}
 .sub{font-size:clamp(17px,min(1.32vw,2.5svh),21px);line-height:1.42;max-width:64ch;text-wrap:balance;margin-top:clamp(14px,2.4svh,34px)}
 .nb{white-space:nowrap}
@@ -142,7 +142,7 @@ h1{font-weight:640;font-size:var(--t-h1);line-height:1.02;letter-spacing:-.025em
 .head h2{grid-column:1/8}
 .lead{grid-column:8/13;max-width:56ch}
 .js .sec h2{clip-path:inset(-5% 100% -20% 0)}
-.js .seen h2{clip-path:inset(-5% -5% -20% 0);transition:clip-path .9s cubic-bezier(.2,.7,.1,1)}
+.js .seen h2{clip-path:inset(-5% -5% -20% 0);transition:clip-path 1.8s cubic-bezier(.45,.05,.35,1)}
 
 /* about: a statement with its three claims drawn into it */
 .about{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(24px,3vw,48px) var(--gut)}
@@ -168,7 +168,7 @@ h1{font-weight:640;font-size:var(--t-h1);line-height:1.02;letter-spacing:-.025em
 .thumb{position:absolute;top:0;right:0;width:32.5%;height:100%;color:var(--acc);pointer-events:none}
 .open .thumb{visibility:hidden}
 .open .proj-head{min-height:0;padding-top:clamp(28px,3vw,52px)}
-.open .proj-body{animation:unroll .5s cubic-bezier(.2,.7,.1,1)}
+.open .proj-body{animation:unroll 1s cubic-bezier(.4,.1,.3,1)}
 @keyframes unroll{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
 .pad{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:36px var(--gut);padding:clamp(10px,1.4vw,24px) 0 clamp(48px,5vw,84px)}
 .txt{grid-column:1/7}
@@ -254,7 +254,7 @@ h1{font-weight:640;font-size:var(--t-h1);line-height:1.02;letter-spacing:-.025em
 .panels{grid-column:5/8;display:grid;align-content:start}
 .proc-panel{grid-area:1/1}
 .proc-panel[hidden]{display:block!important;visibility:hidden}
-.proc-panel:not([hidden]){animation:unroll .45s cubic-bezier(.2,.7,.1,1)}
+.proc-panel:not([hidden]){animation:unroll .9s cubic-bezier(.4,.1,.3,1)}
 .proc-panel h3{font-weight:640;font-size:var(--t-h3);line-height:1.1}
 .proc-panel p{margin:14px 0 18px}
 .proc-panel ul{border-top:var(--hair)}
@@ -390,7 +390,7 @@ dialog.forming>:first-child{opacity:0}
 .toast{position:fixed;inset:auto auto 76px 50%;transform:translateX(-50%);margin:0;border:0;background:var(--ink);color:var(--white);padding:12px 16px;font:600 15px/1.4 var(--font);max-width:90vw}
 
 @media(min-width:1001px) and (min-height:700px) and (prefers-reduced-motion:no-preference){
-  .js .pin{height:260vh;padding-top:0;padding-bottom:0}
+  .js .pin{height:330vh;padding-top:0;padding-bottom:0}
   .js .pin-in{position:sticky;top:var(--top);height:calc(100vh - var(--top));display:flex;flex-direction:column;justify-content:center;padding-bottom:3vh}
   .js #flow{height:min(36vw,56vh)}
 }
@@ -1119,8 +1119,69 @@ $$('.erow canvas').forEach((c,n)=>{let t0=0;screen(c,()=>innerWidth<900?9:14,(i,
   if(!t0)t0=t;const up=reduce?1:clamp((t-t0)*1.3-n*.12-(1-(j+1)/ny)*.7,0,1);
   return up*clamp((j+1)/ny*.78+.14+.13*Math.sin(i*.5+j*.45-t*1.5+n),.12,1)})});
 
+/* soft scrolling: the wheel sets where to go, the page eases there at a limited speed.
+   Touch, keyboard and scrollbar stay with the browser, and so does everything under reduced motion. */
+const soft=(()=>{
+  const EASE=.2,GAIN=.65,LEAD=.42;
+  let id=0,at=0,aim=0,v=0,last=0,trip=null;
+  const max=()=>root.scrollHeight-root.clientHeight,put=y=>{at=y;scrollTo({top:y,behavior:'instant'})};
+  const stop=()=>{cancelAnimationFrame(id);id=0;v=0;trip=null};
+  /* screens per second; slower while the four steps are held in place */
+  function limit(){
+    const p=$('#pin'),b=p.getBoundingClientRect();
+    return innerHeight*(b.top<innerHeight*.1&&b.bottom>innerHeight&&getComputedStyle(p.firstElementChild).position==='sticky'?.55:1.25);
+  }
+  function frame(now){
+    if(Math.abs(scrollY-at)>3){stop();return} /* something else moved the page */
+    const dt=clamp((now-last)/1000,.001,.05);last=now;
+    if(trip){
+      const q=clamp((now-trip.t0)/trip.ms,0,1),k=q<.5?4*q*q*q:1-Math.pow(2-2*q,3)/2,to=trip.to();
+      put(trip.from+(to-trip.from)*k);
+      if(q>=1){const end=trip.end;stop();if(end)end();return}
+    }else{
+      /* critically damped: starts gently, never overshoots */
+      const m=limit(),w=2/EASE,x=w*dt,ex=1/(1+x+.48*x*x+.235*x*x*x),gap=clamp(at-aim,-m*EASE,m*EASE),t=(v+w*gap)*dt;
+      v=(v-w*t)*ex;const y=at-gap+(gap+t)*ex;
+      if(Math.abs(aim-y)<.4&&Math.abs(v)<8){put(aim);stop();return}
+      put(y);
+    }
+    id=requestAnimationFrame(frame);
+  }
+  const start=()=>{at=scrollY;last=performance.now();id=requestAnimationFrame(frame)};
+  /* a box under the pointer that can still scroll keeps the wheel */
+  const inner=(e,dy)=>{for(let n=e.target;n&&n!==document.body&&n!==root;n=n.parentElement)
+    if(n.scrollHeight>n.clientHeight+1&&/auto|scroll/.test(getComputedStyle(n).overflowY)&&(dy>0?n.scrollTop+n.clientHeight<n.scrollHeight-1:n.scrollTop>0))return true;return false};
+  if(!reduce){
+    addEventListener('wheel',e=>{
+      if(e.ctrlKey||e.shiftKey||e.defaultPrevented||!e.cancelable||Math.abs(e.deltaX)>Math.abs(e.deltaY)||root.classList.contains('held'))return;
+      const dy=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?innerHeight:1);if(!dy||inner(e,dy))return;
+      e.preventDefault();
+      if(trip)stop();
+      if(!id){start();aim=at}
+      if((aim-at)*dy<0){aim=at;v=0}
+      const lead=limit()*LEAD;aim=clamp(clamp(aim+dy*GAIN,at-lead,at+lead),0,max());
+    },{passive:false});
+    ['pointerdown','keydown','touchstart'].forEach(n=>addEventListener(n,()=>{if(id)stop()},{passive:true,capture:true}));
+  }
+  /* go to a section: a slow start and a slow stop, longer for longer trips */
+  const spot=el=>()=>clamp(el?scrollY+el.getBoundingClientRect().top-(parseFloat(getComputedStyle(el).scrollMarginTop)||0):0,0,max());
+  function go(el,end){
+    const to=spot(el);
+    if(getComputedStyle(root).scrollBehavior!=='smooth'){scrollTo({top:to(),behavior:'instant'});if(end)end();return}
+    stop();trip={from:scrollY,to,t0:performance.now(),ms:clamp(700+Math.abs(to()-scrollY)/innerHeight*130,900,2400),end};start();
+  }
+  /* clicked links glide; the browser then finishes the jump, so the address and the Tab order are right */
+  document.addEventListener('click',e=>{
+    const a=e.target.closest&&e.target.closest('a[href^="#"]');
+    if(!a||!e.detail||e.button||e.ctrlKey||e.shiftKey||e.metaKey||e.altKey||getComputedStyle(root).scrollBehavior!=='smooth')return;
+    const h=a.getAttribute('href'),el=document.getElementById(h.slice(1));if(!el)return;
+    e.preventDefault();go(el,()=>{if(location.hash!==h)location.hash=h});
+  });
+  return {go,stop};
+})();
+
 /* headings are uncovered as they arrive */
-const headIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('seen');headIO.unobserve(e.target)}}),{threshold:.2});
+const headIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('seen');headIO.unobserve(e.target)}}),{threshold:.2,rootMargin:'0px 0px -10% 0px'});
 $$('.sec h2').forEach(h=>headIO.observe(h.parentElement));
 
 /* a demo left alone plays again by itself; anyone using it takes over */
@@ -1752,7 +1813,7 @@ const flow=(()=>{
   $('#qRec').addEventListener('click',()=>openD($('#dRec')));
   $('#qAsk').addEventListener('click',()=>{openD($('#dAsk'));setTimeout(()=>$('#askIn').focus(),50)});
   $('#burger').addEventListener('click',()=>openD($('#dMenu')));
-  $('#toTop').addEventListener('click',()=>scrollTo({top:0,behavior:reduce?'auto':'smooth'}));
+  $('#toTop').addEventListener('click',()=>soft.go(null));
 
   /* ask */
   const FALLBACK='I only know what’s on this site, so I can’t answer that one. Try one of the suggested questions, or email pradhanhimanshu86929@gmail.com.';
@@ -1799,7 +1860,7 @@ const flow=(()=>{
     ti=clamp(i,0,TOUR.length-1);const st=TOUR[ti];
     tT.textContent=st.t;tN.textContent=`${ti+1} of ${TOUR.length}`;
     tNext.textContent=ti===TOUR.length-1?'Finish':'Next';tBack.disabled=ti===0;tBack.style.opacity=ti===0?.4:1;
-    document.getElementById(st.id).scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
+    soft.go(document.getElementById(st.id));
   }
   const endTour=()=>{tour.hidden=true};
   $('#qTour').addEventListener('click',()=>{tour.hidden=false;go(0)});
@@ -1827,7 +1888,7 @@ const flow=(()=>{
   }
   /* while the page is held, how far you have scrolled picks the step; choosing a step scrolls to it */
   const span=()=>{const b=pin.getBoundingClientRect();return {top:b.top-57,len:b.height-innerHeight+57}};
-  function pick(i,focus){sel(i,focus);if(held()){const {top,len}=span();scrollTo({top:scrollY+top+len*(i+.12)/4,behavior:'instant'})}}
+  function pick(i,focus){sel(i,focus);if(held()){soft.stop();const {top,len}=span();scrollTo({top:scrollY+top+len*(i+.12)/4,behavior:'instant'})}}
   function follow(){
     if(!held()){tabs.forEach((t,j)=>t.style.setProperty('--p',j===step?1:0));return}
     const {top,len}=span(),p=clamp(-top/len,0,.9999)*4;
