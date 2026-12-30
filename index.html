@@ -31,15 +31,15 @@
   --cobalt:#1F3FBF; --paper:#E9EDEA; --ink:#101820; --orange:#F26B21; --white:#FFFFFF; --navy:#101A3D;
   --bg:var(--paper); --fg:var(--ink); --acc:var(--cobalt); --on-acc:var(--white); --tint:#9DAEE8; --focus:var(--cobalt);
   /* page colours used by single sections */
-  --signal:#F26B21; --night:#101820; --wash:#C3CDF3; --sheet:#FFFFFF;
+  --signal:#F26B21; --night:#101820; --wash:#C3CDF3; --sheet:#FFFFFF; --cover:var(--cobalt); --cover-fg:var(--white); --cover-sq:var(--white);
   --font:'Archivo',Arial,sans-serif;
   --t-s:15px; --t-m:16px; --t-l:clamp(18px,1.4vw,22px);
-  --t-h3:clamp(22px,2vw,33px); --t-h2:clamp(32px,4.3vw,76px); --t-xl:clamp(28px,3.9vw,70px); --t-proj:clamp(27px,3.5vw,62px); --t-h1:clamp(35px,4.75vw,92px);
+  --t-h3:clamp(22px,2vw,33px); --t-h2:clamp(32px,4.3vw,76px); --t-xl:clamp(28px,3.9vw,70px); --t-proj:clamp(27px,3.5vw,62px); --t-h1:clamp(35px,min(4.7vw,10.4svh),94px);
   --pad:max(clamp(18px,2.8vw,44px),calc((100vw - 1780px)/2)); --gut:24px; --sec:clamp(64px,7.4vw,128px); --top:57px;
   --hair:1px solid currentColor; --rule:3px solid currentColor;
   color-scheme:light;
 }
-[data-theme="dark"]{--bg:var(--navy); --fg:#EEF2FF; --acc:#9DB0FF; --on-acc:#101A3D; --tint:#4F66C8; --focus:var(--orange); --signal:#E0611C; --night:#080E22; --wash:#1E2F78; --sheet:#182552; color-scheme:dark}
+[data-theme="dark"]{--bg:var(--navy); --fg:#EEF2FF; --acc:#9DB0FF; --on-acc:#101A3D; --tint:#4F66C8; --focus:var(--orange); --signal:#E0611C; --night:#080E22; --wash:#1E2F78; --sheet:#182552; --cover:#0A1130; --cover-fg:#EEF2FF; --cover-sq:#7F96F5; color-scheme:dark}
 
 *{box-sizing:border-box;margin:0}
 html{scroll-behavior:smooth}
@@ -64,7 +64,7 @@ p,li,dd{text-wrap:pretty}
 .btn:disabled{opacity:.45;cursor:default}
 
 /* header */
-.top{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:0 28px;min-height:58px;padding:0 var(--pad);background:var(--cobalt);color:var(--white);border-bottom:1px solid var(--white);font-size:var(--t-s)}
+.top{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:0 28px;min-height:58px;padding:0 var(--pad);background:var(--cover);color:var(--cover-fg);border-bottom:1px solid var(--cover-fg);font-size:var(--t-s)}
 .logo{display:flex;align-items:center;gap:12px;font-weight:700;font-size:17px;font-stretch:125%;text-decoration:none;white-space:nowrap}
 .logo svg{display:block}
 .top nav{display:flex;gap:clamp(16px,2.2vw,38px);margin:0 auto}
@@ -74,37 +74,45 @@ p,li,dd{text-wrap:pretty}
 .seg{display:flex;border:1.5px solid currentColor}
 .seg button{min-height:33px;padding:4px 11px 5px;font-weight:600;line-height:1.3}
 .seg button:hover{background:rgba(255,255,255,.18)}
-.seg button[aria-pressed="true"]{background:var(--white);color:var(--cobalt)}
+.seg button[aria-pressed="true"]{background:var(--cover-fg);color:var(--cover)}
 .sweep{position:fixed;inset:0;z-index:300;width:100vw;height:100vh;pointer-events:none}
 .burger{display:none;font-weight:650;min-height:44px;text-decoration:underline;text-underline-offset:4px}
 .sprog{position:absolute;left:0;right:0;bottom:-1px;height:4px;background:var(--white);transform:scaleX(0);transform-origin:0 50%;pointer-events:none}
 
 /* cover */
 .top,.cover{--focus:var(--orange)}
-.cover{background:var(--cobalt);color:var(--white)}
+.cover{background:var(--cover);color:var(--cover-fg)}
 .quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:var(--hair);font-size:var(--t-s)}
-.quick>*{padding:9px 14px;text-decoration:none}
+.quick>*{padding:15px 14px 16px;font-weight:600;text-decoration:none}
 .quick>*:first-child{padding-left:var(--pad)}
 .quick>*+*{border-left:var(--hair)}
-.quick>*:hover,.go a:hover{background:var(--white);color:var(--cobalt)}
-.face{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-.title{--in:clamp(20px,2.6vw,40px);display:flex;flex-direction:column;min-height:clamp(560px,calc(100svh - 188px),900px);padding:clamp(28px,3.2vw,48px) var(--in) 0 var(--pad)}
+.quick>*:hover{background:var(--acc);color:var(--on-acc)}
+.go a:hover,.plot-bar button:hover{background:var(--cover-fg);color:var(--cover)}
+.face{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.title{--in:clamp(20px,2.6vw,40px);display:flex;flex-direction:column;min-height:clamp(460px,calc(100svh - 58px - var(--ctl,0px)),960px);padding:clamp(24px,4.6svh,52px) var(--in) 0 var(--pad)}
+.lab-on{--ctl:89px}
 .avail{font-weight:500}
-h1{font-weight:640;font-size:var(--t-h1);line-height:1.02;letter-spacing:-.025em;margin:clamp(18px,1.8vw,28px) 0 auto;animation:uncover 1s cubic-bezier(.2,.7,.1,1) both}
+h1{font-weight:640;font-size:var(--t-h1);line-height:1.02;letter-spacing:-.025em;margin:auto 0 0;padding-top:24px;animation:uncover 1s cubic-bezier(.2,.7,.1,1) both}
 @keyframes uncover{from{clip-path:inset(-5% 100% -20% 0)}to{clip-path:inset(-5% -5% -20% 0)}}
-.sub{font-size:clamp(17px,1.32vw,21px);line-height:1.42;max-width:50ch;margin-top:36px}
-.typed{font-size:var(--t-s);max-width:62ch;margin-top:12px}
+.sub{font-size:clamp(17px,1.32vw,21px);line-height:1.42;max-width:64ch;text-wrap:balance;margin:clamp(18px,3.4svh,34px) 0 auto}
+.nb{white-space:nowrap}
+.typed{font-size:var(--t-l);line-height:1.42;font-weight:500;max-width:56ch;padding-top:clamp(36px,4.4vw,72px)}
 .go{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:28px calc(-1*var(--in)) 0 calc(-1*var(--pad));border-top:var(--hair)}
 .go a{display:block;height:100%;padding:17px 14px 16px;font-weight:650;font-size:17px;text-decoration:none}
 .go li:first-child a{padding-left:var(--pad)}
 .go li+li{border-left:var(--hair)}
-.plot{position:relative;border-left:var(--hair)}
+.plot{display:flex;flex-direction:column;border-left:var(--hair)}
+.plot-in{position:relative;flex:1}
+.plot-bar{display:grid;grid-template-columns:1fr 1fr;border-top:var(--hair);font-weight:650;font-size:17px}
+.plot-bar button{padding:17px 14px 16px}
+.plot-bar button+button{border-left:var(--hair)}
+.plot-bar button[aria-pressed="true"],.plot-bar button[aria-expanded="true"]{background:var(--cover-fg);color:var(--cover)}
 #lab-cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:pan-y}
 .lab-empty{position:absolute;inset:0;display:grid;place-content:center;gap:6px;padding:28px;pointer-events:none}
 .lab-empty b{font-weight:650;font-stretch:125%;font-size:22px;line-height:1.2}
 
 /* plot controls: one ruled strip */
-.ctl{display:grid;grid-template-columns:2.2fr 2.4fr 2fr 4fr 4.6fr;border-top:var(--hair);font-size:var(--t-s)}
+.ctl{display:grid;grid-template-columns:2.2fr 2.4fr 1.5fr 4fr 4.6fr;border-top:var(--hair);font-size:var(--t-s)}
 .ctl>*{border-left:var(--hair);min-height:88px}
 .ctl>*:first-child{border-left:0}
 .grp{display:grid;grid-auto-flow:column;grid-auto-columns:auto}
@@ -112,7 +120,7 @@ h1{font-weight:640;font-size:var(--t-h1);line-height:1.02;letter-spacing:-.025em
 .grp:first-child button:first-child{padding-left:var(--pad)}
 .grp button+button{border-left:var(--hair)}
 .grp button:hover{background:rgba(255,255,255,.16)}
-.grp button[aria-pressed="true"]{background:var(--white);color:var(--cobalt)}
+.grp button[aria-pressed="true"]{background:var(--cover-fg);color:var(--cover)}
 .grp button:disabled{opacity:.5;cursor:default;background:none}
 .key{width:14px;height:14px;border-radius:50%;border:2.5px solid currentColor}
 .key.b{background:currentColor}
@@ -395,7 +403,8 @@ dialog::backdrop{background:rgba(16,24,32,.72)}
 @media(max-width:900px){
   .face,.contact-grid{grid-template-columns:minmax(0,1fr)}
   .title{--in:var(--pad);min-height:0}
-  .plot{border-left:0;border-top:var(--hair);height:min(104vw,620px)}
+  .plot{border-left:0;border-top:var(--hair);height:calc(min(104vw,620px) + 58px)}
+  .title>.avail{margin-bottom:22px}h1{font-size:7.4vw;margin-top:0;padding-top:0}.sub{margin-bottom:32px}
   .index{grid-template-columns:repeat(3,minmax(0,1fr))}
   .head h2,.lead,.about-copy,.txt,.viz,.gh h3,.gh>p,.certs h3,.xp-side,.tl{grid-column:1/-1}
   .viz{padding-left:0;max-width:680px}
@@ -422,7 +431,8 @@ dialog::backdrop{background:rgba(16,24,32,.72)}
   .quick>*:nth-child(odd){border-left:0;padding-left:var(--pad)}
   .quick>*:nth-child(n+3){border-top:var(--hair)}
   .quick>*{padding-top:11px;padding-bottom:11px}
-  .go a{font-size:15px;padding-left:12px;padding-right:4px}
+  h1{font-size:8.5vw}
+  .go a,.plot-bar{font-size:15px}.go a{padding-left:12px;padding-right:4px}.plot-bar button:first-child{padding-left:var(--pad)}
   .ctl{grid-template-columns:minmax(0,1fr)}
   .ctl>:nth-child(n),.ctl .lab-out,.ctl .lab-cap{grid-column:auto;border-left:0;min-height:0}
   .ctl>*+*{border-top:var(--hair)}
@@ -470,31 +480,32 @@ dialog::backdrop{background:rgba(16,24,32,.72)}
 
 <main>
 <section id="hero" class="cover" aria-label="Introduction">
-  <div class="quick" role="navigation" aria-label="Quick actions">
-    <button type="button" id="qRec">Quick profile</button>
-    <button type="button" id="qTour">Take the tour</button>
-    <button type="button" id="qAsk">Ask a question</button>
-    <a href="#work">Selected work</a>
-  </div>
   <div class="face">
     <div class="title">
       <p class="avail">Open to data science and AI engineering roles</p>
-      <h1>I build machine-learning and LLM software in Python.</h1>
-      <p class="sub">I’m Himanshu Pradhan, a Computer Science graduate studying AI &amp; Data Science. I like the step where a business problem becomes working software.</p>
-      <p class="typed">Right now I’m into Deep Learning, Agentic RAG, Generative AI, AI-Native Apps, Computer Vision and Machine Learning.</p>
+      <h1>I like the step where a business problem becomes working software.</h1>
+      <p class="sub">I’m Himanshu Pradhan, a Computer Science graduate studying <span class="nb">AI &amp; Data Science.</span> I build <span class="nb">machine-learning</span> and LLM software in Python.</p>
       <ul class="go"><li><a href="#work">View my work</a></li><li><a href="Himanshu_Pradhan_CV.pdf" download>Download CV</a></li><li><a href="#contact">Get in touch</a></li></ul>
     </div>
-    <div class="plot"><canvas id="lab-cv" role="img" aria-label="Scatter plot of two classes of points with decision regions from a k-nearest-neighbours classifier, drawn as a grid of squares. Click to add points."></canvas><div class="lab-empty" id="labEmpty" hidden><b>Tap or click anywhere to add a point</b><span>Choose Class A or Class B first, or press New data for a sample set.</span></div></div>
+    <div class="plot"><div class="plot-in"><canvas id="lab-cv" role="img" aria-label="Scatter plot of two classes of points with decision regions from a k-nearest-neighbours classifier, drawn as a grid of squares. Click to add points."></canvas><div class="lab-empty" id="labEmpty" hidden><b>Tap or click anywhere to add a point</b><span>Choose Class A or Class B first, or press New data for a sample set.</span></div></div>
+      <div class="plot-bar"><button type="button" id="labOpen" aria-expanded="false" aria-controls="lab">Try the classifier</button><button type="button" id="labPause" aria-pressed="false">Pause motion</button></div></div>
   </div>
-  <div class="ctl" id="lab">
+  <div class="ctl" id="lab" hidden>
     <div class="grp" role="group" aria-label="Class to add"><button type="button" data-cls="0" aria-pressed="true"><i class="key a"></i>Class A</button><button type="button" data-cls="1" aria-pressed="false"><i class="key b"></i>Class B</button></div>
     <div class="grp" role="group" aria-label="Number of neighbours, k"><button type="button" data-k="1" aria-pressed="false">k = 1</button><button type="button" data-k="5" aria-pressed="true">k = 5</button><button type="button" data-k="15" aria-pressed="false">k = 15</button></div>
-    <div class="grp"><button type="button" id="labNew">New data</button><button type="button" id="labClear">Clear</button><button type="button" id="labPause" aria-pressed="false">Pause motion</button></div>
+    <div class="grp"><button type="button" id="labNew">New data</button><button type="button" id="labClear">Clear</button></div>
     <p class="lab-out"><span id="labCur">Hover over the plot to probe it.</span><span id="labAcc"></span></p>
     <p class="lab-cap">A real k-nearest-neighbours classifier running in your browser on made-up points. Click to add points, use k&nbsp;=&nbsp;1 to overfit it, then k&nbsp;=&nbsp;15 to smooth it out.</p>
   </div>
 </section>
 
+<div class="quick" role="navigation" aria-label="Quick actions">
+  <button type="button" id="qRec">Quick profile</button>
+  <button type="button" id="qTour">Take the tour</button>
+  <button type="button" id="qAsk">Ask a question</button>
+  <a href="#work">Selected work</a>
+</div>
+<div class="wrap"><p class="typed">Right now I’m into Deep Learning, Agentic RAG, Generative AI, <span class="nb">AI-Native</span> Apps, Computer Vision and Machine Learning.</p></div>
 <ul class="index" aria-label="Skills"><li style="--i:1">Python</li><li style="--i:2">TensorFlow</li><li style="--i:3">Deep Learning</li><li style="--i:4">Agentic RAG</li><li style="--i:5">FAISS</li><li style="--i:6">Ollama</li><li style="--i:7">Computer Vision</li><li style="--i:8">Pandas</li><li style="--i:9">SQL</li><li style="--i:10">Grad-CAM</li><li style="--i:11">Streamlit</li><li style="--i:12">Generative AI</li><li style="--i:13">Transfer Learning</li><li style="--i:14">K-Means</li><li style="--i:15">NumPy</li><li style="--i:16">Prompt Engineering</li><li style="--i:17">AI-Native Apps</li><li style="--i:18">Odoo CRM</li></ul>
 
 <section class="sec" id="about" aria-labelledby="about-h">
@@ -903,6 +914,11 @@ function tick(now){
 }
 function spin(){if(!loopId&&running()){lastT=performance.now();loopId=requestAnimationFrame(tick)}}
 const pauseBtn=$('#labPause');
+const labOpen=$('#labOpen');
+labOpen.addEventListener('click',()=>{
+  const on=$('#lab').hidden;$('#lab').hidden=!on;$('#hero').classList.toggle('lab-on',on);
+  labOpen.setAttribute('aria-expanded',String(on));labOpen.textContent=on?'Hide controls':'Try the classifier';
+});
 function setPaused(p){
   paused=p;root.classList.toggle('paused',p);
   pauseBtn.textContent=p?'Resume motion':'Pause motion';pauseBtn.setAttribute('aria-pressed',String(p));spin();
@@ -972,6 +988,7 @@ addEventListener('keydown',e=>{
 /* ---------- cover: k-nearest-neighbours classifier. The points drift, and every frame is classified again. ---------- */
 (function(){
   const cv=$('#lab-cv'),ctx=cv.getContext('2d'),curEl=$('#labCur'),accEl=$('#labAcc'),emptyEl=$('#labEmpty'),clearBtn=$('#labClear');
+  let ground,square;const inks=()=>{ground=css('--cover');square=css('--cover-sq')};
   const cell=innerWidth<700?15:20,BD=new Float32Array(16),BC=new Uint8Array(16);
   let pts=[],cls=0,k=5,W=0,H=0,cur=null,kind=0,gx=0,gy=0,shown=null,intro=0,own=0,ownEnd=0,nextRead=0;
   let seed=11;
@@ -1015,7 +1032,7 @@ addEventListener('keydown',e=>{
     move(t);
     if(!intro)intro=t;
     const dpr=Math.min(devicePixelRatio||1,2),R=cell*.46,since=reduce?9:t-intro,now=performance.now();
-    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=COBALT;ctx.fillRect(0,0,W,H);ctx.fillStyle=WHITE;
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=ground;ctx.fillRect(0,0,W,H);ctx.fillStyle=square;
     /* each square eases towards the share of Class A among its nearest neighbours */
     for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){
       const n=j*gx+i,g=pts.length?knn((i+.5)*cell/W,(j+.5)*cell/H,-1):-.17;
@@ -1026,7 +1043,7 @@ addEventListener('keydown',e=>{
     for(const p of pts){
       const r=R*(reduce?1:clamp((now-p.b)/260,0,1)*clamp(since*2-p.x*1.6,0,1)),x=p.x*W,y=p.y*H,a=p.c===0;
       if(r<.5)continue;
-      disc(x,y,r+4,a?WHITE:COBALT);disc(x,y,r,a?COBALT:WHITE);if(a)disc(x,y,r-3.5,WHITE);
+      disc(x,y,r+4,a?WHITE:ground);disc(x,y,r,a?ground:WHITE);if(a)disc(x,y,r-3.5,WHITE);
     }
     if(cur){ctx.fillStyle=ORANGE;ctx.fillRect(cur.x*W-1.5,0,3,H);ctx.fillRect(0,cur.y*H-1.5,W,3)}
     if(now>nextRead){nextRead=now+400;readout()}
@@ -1060,6 +1077,7 @@ addEventListener('keydown',e=>{
   group('[data-k]',b=>{k=+b.dataset.k;kick()});
   $('#labNew').addEventListener('click',()=>{rand=Math.random;kind^=1;pts=kind?moons():blobs();move(clock);kick()});
   clearBtn.addEventListener('click',()=>{pts=[];kick()});
+  inks();addEventListener('themechange',()=>{inks();draw(clock,true)});
   pts=blobs();size();new ResizeObserver(size).observe(cv);live(cv,draw);
 })();
 
@@ -1737,6 +1755,7 @@ const flow=(()=>{
   const tour=$('#tour'),tT=$('#tourT'),tN=$('#tourN'),tNext=$('#tourNext'),tBack=$('#tourBack');let ti=0;
   function go(i){
     ti=clamp(i,0,TOUR.length-1);const st=TOUR[ti];
+    if(st.id==='hero'&&$('#lab').hidden)labOpen.click();
     tT.textContent=st.t;tN.textContent=`${ti+1} of ${TOUR.length}`;
     tNext.textContent=ti===TOUR.length-1?'Finish':'Next';tBack.disabled=ti===0;tBack.style.opacity=ti===0?.4:1;
     document.getElementById(st.id).scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
