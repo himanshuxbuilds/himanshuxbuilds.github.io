@@ -355,10 +355,21 @@ footer{border-top:var(--hair)}
 
 /* dialogs and tour */
 dialog{margin:auto;border:0;padding:0;background:none;color:var(--fg);max-width:none;max-height:none}
-dialog::backdrop{background:rgba(16,24,32,.72)}
-.dlg{position:relative;width:min(760px,94vw);max-height:90vh;overflow:auto;background:var(--bg);border-top:9px solid var(--fg);padding:18px clamp(18px,3vw,32px) clamp(22px,3vw,32px)}
-.dlg h2{font-weight:640;font-size:clamp(25px,3vw,36px);line-height:1.1;margin-right:96px;min-height:44px}
-.dlg .lead{margin:4px 0 20px}
+dialog::backdrop{background:rgba(16,24,32,.72);animation:dim .3s ease-out both}
+dialog.leaving::backdrop{animation:undim .35s ease-in both}
+@keyframes dim{from{opacity:0}}
+@keyframes undim{to{opacity:0}}
+.paused dialog::backdrop{animation:none}
+dialog.forming>:first-child{opacity:0}
+.pop{position:fixed;z-index:3;pointer-events:none}
+/* no scrolling behind an open pop-up */
+.held{overflow:hidden}
+.dlg,.menu-in,.ask-log{overscroll-behavior:contain}
+.dlg{position:relative;width:min(760px,94vw);max-height:90vh;overflow:auto;background:var(--bg);border-top:9px solid var(--fg);padding:0 clamp(18px,3vw,32px) clamp(22px,3vw,32px)}
+/* title and Close stay in view while the rest scrolls */
+.dlg h2{position:sticky;top:0;z-index:1;background:var(--bg);font-weight:640;font-size:clamp(25px,3vw,36px);line-height:1.1;padding:18px 0 6px;min-height:66px}
+.dlg>.dlg-x{position:sticky;top:16px;right:auto;z-index:2;float:right;margin:16px 0 0 16px}
+.dlg .lead{margin:0 0 20px}
 .dlg-x{position:absolute;right:clamp(18px,3vw,32px);top:16px}
 .rec{margin-bottom:22px}
 .rec li+li{margin-top:7px}
@@ -458,7 +469,7 @@ dialog::backdrop{background:rgba(16,24,32,.72)}
   .chunk{grid-template-columns:minmax(0,1fr) 44px 34px;gap:8px}
 }
 .paused .index li::before,.paused .wave i::after{animation-play-state:paused}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}.js .sec h2{clip-path:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}html{scroll-behavior:auto}.js .sec h2{clip-path:none}}
 </style>
 </head>
 <body>
@@ -944,6 +955,15 @@ const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)
 const wave=(a)=>.5+.5*Math.sin(a);
 
 /* ---------- theme: Light and Dark buttons, or the T key. The new page colour closes over the screen in squares. ---------- */
+/* squares close over an area while q runs from 0 to 1.5, then open again until q reaches 3 */
+function squares(ctx,w,h,c,q,fromRight){
+  const nx=Math.ceil(w/c),ny=Math.ceil(h/c),out=q>=1.5;
+  ctx.clearRect(0,0,w,h);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+    const lag=((fromRight?nx-i:i)+j)/(nx+ny)*.5,p=out?1-clamp(q-1.5-lag,0,1):clamp(q-lag,0,1);
+    if(p>0){const s=p>=1?c+1:c*p;ctx.fillRect((i+.5)*c-s/2,(j+.5)*c-s/2,s,s)}
+  }
+}
 const setBtns=$$('[data-set]');
 const markTheme=t=>setBtns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.set===t)));
 let theme=root.dataset.theme==='dark'?'dark':'light',sweeping=0;
@@ -954,18 +974,14 @@ function setTheme(t){
   try{localStorage.setItem('hp-theme',t)}catch(e){}
   const apply=()=>{root.setAttribute('data-theme',theme);dispatchEvent(new Event('themechange'))};
   if(paused||sweeping){apply();return}
-  const cv=document.createElement('canvas'),ctx=cv.getContext('2d'),w=innerWidth,h=innerHeight,c=Math.max(w,h)/26,nx=Math.ceil(w/c),ny=Math.ceil(h/c);
+  const cv=document.createElement('canvas'),ctx=cv.getContext('2d'),w=innerWidth,h=innerHeight,c=Math.max(w,h)/26;
   cv.className='sweep';cv.width=w;cv.height=h;cv.setAttribute('aria-hidden','true');document.body.append(cv);
   ctx.fillStyle=css(t==='dark'?'--carbon':'--paper');
   const t0=performance.now();let done=false;
   (function step(now){
     const q=Math.max(0,now-t0)/300,out=q>=1.5;
     if(out&&!done){done=true;apply()}
-    ctx.clearRect(0,0,w,h);
-    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
-      const lag=(nx-i+j)/(nx+ny)*.5,p=out?1-clamp(q-1.5-lag,0,1):clamp(q-lag,0,1);
-      if(p>0){const s=p>=1?c+1:c*p;ctx.fillRect((i+.5)*c-s/2,(j+.5)*c-s/2,s,s)}
-    }
+    squares(ctx,w,h,c,q,true);
     if(q<3)sweeping=requestAnimationFrame(step);else{sweeping=0;cv.remove()}
   })(t0);
 }
@@ -1691,10 +1707,47 @@ const flow=(()=>{
 
 /* ---------- menus, dialogs, tour, ask ---------- */
 (function(){
-  const openD=d=>{if(!d.open)d.showModal()};
+  /* pop-ups: squares assemble into the panel, then clear to show it. Closing plays the same thing back, faster. */
+  let play=0,late=0;
+  const still=d=>{cancelAnimationFrame(play);clearTimeout(late);$$('.pop',d).forEach(x=>x.remove())};
+  function assemble(d,ms,swap,end){
+    still(d);
+    const b=d.firstElementChild.getBoundingClientRect(),w=b.width,h=Math.min(b.height,innerHeight-b.top),cv=document.createElement('canvas'),ctx=cv.getContext('2d'),k=Math.min(devicePixelRatio||1,2),c=w/Math.max(9,Math.round(w/42));
+    cv.className='pop';cv.setAttribute('aria-hidden','true');cv.width=Math.round(w*k);cv.height=Math.round(h*k);
+    cv.style.cssText=`left:${b.left}px;top:${b.top}px;width:${w}px;height:${h}px`;d.append(cv);
+    ctx.setTransform(k,0,0,k,0,0);ctx.fillStyle=COBALT;
+    const t0=performance.now();let half=false;
+    const finish=()=>{still(d);if(!half)swap();if(end)end()};
+    late=setTimeout(finish,ms*3+250); /* finishes even if the browser has stopped drawing */
+    (function step(now){
+      const q=Math.max(0,now-t0)/ms;
+      if(q>=3){finish();return}
+      if(q>=1.5&&!half){half=true;swap()}
+      squares(ctx,w,h,c,q);play=requestAnimationFrame(step);
+    })(t0);
+  }
+  /* the page behind stays where it is while a pop-up is open, and keeps its width when the scrollbar goes */
+  function hold(on){
+    document.body.style.paddingRight=on?innerWidth-root.getBoundingClientRect().width+'px':'';root.classList.toggle('held',on);
+  }
+  const shut=d=>{d.close();d.classList.remove('forming','leaving');hold(false)};
+  function openD(d){
+    if(d.open)return;
+    hold(true);d.classList.remove('leaving');d.showModal();
+    if(paused)return;
+    d.classList.add('forming');assemble(d,230,()=>d.classList.remove('forming'));
+  }
+  function closeD(d){
+    if(!d.open||d.classList.contains('leaving'))return;
+    if(paused){shut(d);return}
+    d.classList.add('leaving');assemble(d,125,()=>d.classList.add('forming'),()=>shut(d));
+  }
   $$('dialog').forEach(d=>{
-    d.addEventListener('click',e=>{if(e.target===d)d.close()});
-    $$('[data-close]',d).forEach(b=>b.addEventListener('click',()=>d.close()));
+    d.addEventListener('click',e=>{if(e.target===d)closeD(d)});
+    d.addEventListener('cancel',e=>{e.preventDefault();closeD(d)});
+    d.addEventListener('close',()=>{if($('dialog[open]'))return;still(d);d.classList.remove('forming','leaving');hold(false)});
+    /* links go straight to their section; the Close button plays the animation */
+    $$('[data-close]',d).forEach(b=>b.addEventListener('click',()=>b.tagName==='A'?shut(d):closeD(d)));
   });
   $('#qRec').addEventListener('click',()=>openD($('#dRec')));
   $('#qAsk').addEventListener('click',()=>{openD($('#dAsk'));setTimeout(()=>$('#askIn').focus(),50)});
