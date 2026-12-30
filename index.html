@@ -80,7 +80,12 @@ p,li,dd{text-wrap:pretty}
 .lamp canvas{position:absolute;top:0;left:0;display:block}
 .lamp:focus-visible{outline-offset:-4px}
 html:not(.js) .lamp{display:none}
-.sweep{position:fixed;inset:0;z-index:300;width:100vw;height:100vh;pointer-events:none}
+.sweep{position:fixed;top:0;left:0;z-index:300;pointer-events:none;view-transition-name:sweep}
+/* while the theme changes, the old page stays in place and the script uncovers the new one over it */
+::view-transition{pointer-events:none}
+::view-transition-group(*),::view-transition-image-pair(*),::view-transition-old(*),::view-transition-new(*){animation:none;mix-blend-mode:normal}
+::view-transition-old(sweep){display:none}
+::view-transition-new(root){clip-path:polygon(0 0,0 0,0 0)}
 .burger{display:none;font-weight:650;min-height:44px;text-decoration:underline;text-underline-offset:4px}
 .sprog{position:absolute;left:0;right:0;bottom:-1px;height:4px;background:var(--white);transform:scaleX(0);transform-origin:0 50%;pointer-events:none}
 
@@ -961,40 +966,84 @@ function screen(cv,cellOf,fn,full){
 const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 const wave=(a)=>.5+.5*Math.sin(a);
 
-/* ---------- theme: Light and Dark buttons, or the T key. The new page colour closes over the screen in squares. ---------- */
 /* squares close over an area while q runs from 0 to 1.5, then open again until q reaches 3 */
-function squares(ctx,w,h,c,q,fromRight){
+function squares(ctx,w,h,c,q){
   const nx=Math.ceil(w/c),ny=Math.ceil(h/c),out=q>=1.5;
   ctx.clearRect(0,0,w,h);
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
-    const lag=((fromRight?nx-i:i)+j)/(nx+ny)*.5,p=out?1-clamp(q-1.5-lag,0,1):clamp(q-lag,0,1);
+    const lag=(i+j)/(nx+ny)*.5,p=out?1-clamp(q-1.5-lag,0,1):clamp(q-lag,0,1);
     if(p>0){const s=p>=1?c+1:c*p;ctx.fillRect((i+.5)*c-s/2,(j+.5)*c-s/2,s,s)}
   }
 }
+
+/* ---------- theme: the lamp, or the T key. The change spreads out from the lamp. ---------- */
 const lampBtn=$('#lamp');
 const markTheme=t=>{lampBtn.setAttribute('aria-pressed',String(t==='dark'));lampBtn.title=t==='dark'?'Turn the light on (T)':'Turn the light off (T)'};
-let theme=root.dataset.theme==='dark'?'dark':'light',sweeping=0;
+let theme=root.dataset.theme==='dark'?'dark':'light',sweep=null;
 markTheme(theme);
 function setTheme(t){
   if(t===theme)return;
   theme=t;markTheme(t);
   try{localStorage.setItem('hp-theme',t)}catch(e){}
   const apply=()=>{root.setAttribute('data-theme',theme);dispatchEvent(new Event('themechange'))};
-  if(paused||sweeping){apply();lamp.flick(0);return}
-  lamp.flick(760);
-  const cv=document.createElement('canvas'),ctx=cv.getContext('2d'),w=innerWidth,h=innerHeight,c=Math.max(w,h)/26;
-  cv.className='sweep';cv.width=w;cv.height=h;cv.setAttribute('aria-hidden','true');document.body.append(cv);
-  ctx.fillStyle=css(t==='dark'?'--carbon':'--paper');
-  const t0=performance.now();let done=false;
-  (function step(now){
-    const q=Math.max(0,now-t0)/300,out=q>=1.5;
-    if(out&&!done){done=true;apply()}
-    squares(ctx,w,h,c,q,true);
-    if(q<3)sweeping=requestAnimationFrame(step);else{sweeping=0;cv.remove()}
-  })(t0);
+  if(paused||sweep){if(sweep)sweep();apply();lamp.flick(0);return}
+  spread(apply);
+}
+/* A ring of squares runs out from the lamp. Each square grows until it covers its place, then shrinks again.
+   Where the browser can show both pages at once, the new one is already there when a square shrinks.
+   Elsewhere, and on touch screens, the ring covers the whole page first and then opens it from the lamp. */
+function spread(apply){
+  const both=!!document.startViewTransition&&!matchMedia('(pointer:coarse)').matches;
+  const TUG=50,[RUN,GROW,HOLD,SHRINK]=both?[640,170,40,230]:[380,140,20,190]; /* ms */
+  const d=devicePixelRatio||1,w=innerWidth,h=innerHeight,c=Math.round(clamp(Math.max(w,h)/44,20,46)*d),W=Math.round(w*d),H=Math.round(h*d);
+  const b=lampBtn.getBoundingClientRect(),x0=Math.round((b.left+b.width/2)*d),y0=Math.round((b.top+15)*d),far=Math.hypot(Math.max(x0,W-x0),Math.max(y0,H-y0));
+  const ox=x0-c/2-Math.ceil((x0-c/2)/c)*c,oy=y0-c/2-Math.ceil((y0-c/2)/c)*c,nx=Math.ceil((W-ox)/c),ny=Math.ceil((H-oy)/c);
+  /* the ring sets off slowly and gathers speed, so its starting point is easy to see */
+  const at=[];for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)at.push(RUN*Math.pow(Math.hypot(ox+(i+.5)*c-x0,oy+(j+.5)*c-y0)/far,.62));
+  const full=RUN+GROW,opens=both?GROW+HOLD:full+HOLD,end=RUN+opens+SHRINK;
+  const cv=document.createElement('canvas'),ctx=cv.getContext('2d');
+  cv.className='sweep';cv.width=W;cv.height=H;cv.style.width=W/d+'px';cv.style.height=H/d+'px';cv.setAttribute('aria-hidden','true');
+  ctx.fillStyle=css(theme==='dark'?'--carbon':'--paper');
+  let raf=0,wait=0,vt=null,mask=null,done=false,t=0,last=0;
+  const smooth=p=>p*p*(3-2*p);
+  const stop=sweep=()=>{clearTimeout(wait);cancelAnimationFrame(raf);sweep=null;cv.remove();if(vt)vt.skipTransition();if(mask)mask.cancel();lamp.settle();return vt?vt.finished.catch(()=>{}):Promise.resolve()};
+  /* the outline of every square that is fully closed: the new page shows inside it */
+  function open(t){
+    const L=[],Rt=[];
+    for(let j=0;j<ny;j++){
+      let a=-1,z=-1;for(let i=0;i<nx;i++)if(t-at[j*nx+i]>=GROW){if(a<0)a=i;z=i+1}
+      if(a>=0){const y=(oy+j*c)/d,y2=(oy+(j+1)*c)/d;L.push(`${(ox+a*c)/d}px ${y}px`,`${(ox+a*c)/d}px ${y2}px`);Rt.unshift(`${(ox+z*c)/d}px ${y2}px`,`${(ox+z*c)/d}px ${y}px`)}
+    }
+    const p=L.length?`polygon(${L.concat(Rt).join()})`:'polygon(0 0,0 0,0 0)';
+    mask.effect.setKeyframes({clipPath:[p,p]});
+  }
+  function step(now){
+    t+=Math.min(34,last?now-last:0);last=now; /* a late frame holds the ring back; it never jumps ahead */
+    if(!both&&!done&&t>=full){done=true;apply()}
+    ctx.clearRect(0,0,W,H);
+    for(let j=0,k=0;j<ny;j++)for(let i=0;i<nx;i++,k++){
+      const a=t-at[k];if(a<=0||a>=opens+SHRINK)continue;
+      const g=Math.round(c*(a<GROW?smooth(a/GROW):a<opens?1:1-smooth((a-opens)/SHRINK))),o=(c-g)>>1;
+      if(g>0)ctx.fillRect(ox+i*c+o,oy+j*c+o,g,g);
+    }
+    if(mask)open(t);
+    if(t<end)raf=requestAnimationFrame(step);else stop();
+  }
+  lamp.flick(TUG+(both?300:full+120));
+  wait=setTimeout(()=>{
+    document.body.append(cv);
+    if(!both){raf=requestAnimationFrame(step);return}
+    vt=document.startViewTransition(apply);
+    vt.finished.catch(()=>{});
+    vt.ready.then(()=>{
+      if(sweep!==stop)return;
+      mask=root.animate({clipPath:['polygon(0 0,0 0,0 0)','polygon(0 0,0 0,0 0)']},{duration:6000,pseudoElement:'::view-transition-new(root)'});
+      raf=requestAnimationFrame(step);
+    },()=>{if(sweep===stop)stop()});
+  },TUG);
 }
 /* The lamp and its light. The light is made of the same squares as the cover plot, snapped to whole
-   screen pixels so it stays sharp at any zoom. A click tugs the lamp; once the page has changed,
+   screen pixels so it stays sharp at any zoom. A click tugs the lamp; once the change has passed it,
    the light pours down or draws back up. Hovering shows a hint of the other state. */
 const lamp=(()=>{
   const ART=['     #','     #','     #','    ###','   #ooo#','  #ooooo#',' #ooooooo#','###########'];
@@ -1030,15 +1079,28 @@ const lamp=(()=>{
   }
   function run(){if(paused){lit=aim();draw();return}if(!raf){last=0;raf=requestAnimationFrame(step)}}
   lampBtn.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!quiet){hint=true;run()}});
-  lampBtn.addEventListener('pointerleave',()=>{hint=quiet=false;run()});
+  lampBtn.addEventListener('pointerleave',()=>{if(sweep)return;hint=quiet=false;run()}); /* the browser reports leaving while the page is changing, even if the mouse is still */
   addEventListener('themechange',()=>draw(performance.now()));
   new ResizeObserver(()=>draw(performance.now())).observe(lampBtn);
   addEventListener('resize',()=>draw(performance.now()));
   (function watch(){matchMedia(`(resolution:${devicePixelRatio}dppx)`).addEventListener('change',()=>{draw(performance.now());watch()},{once:true})})(); /* zoom, or another screen */
   draw();
-  return{flick(wait){hint=false;quiet=lampBtn.matches(':hover');tug=from=performance.now();from+=wait;run()}};
+  /* after a click, no hint until the mouse has left the lamp */
+  const settle=()=>setTimeout(()=>{if(!sweep)quiet=lampBtn.matches(':hover')},120);
+  return{settle,flick(wait){hint=false;quiet=true;tug=from=performance.now();from+=wait;run();if(!wait)settle()}};
 })();
 lampBtn.addEventListener('click',()=>setTheme(theme==='dark'?'light':'dark'));
+/* While both pages are on screen the browser sends every click to the root element. So a click then
+   finishes the change at once and is passed on to whatever is under the mouse. */
+addEventListener('click',e=>{
+  if(!sweep||!e.isTrusted||e.target!==root)return;
+  const x=e.clientX,y=e.clientY;
+  sweep().then(()=>{
+    const el=document.elementFromPoint(x,y);if(!el)return;
+    const f=el.closest('a,button,input,textarea,select,summary');if(f)f.focus({preventScroll:true});
+    el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,detail:1,clientX:x,clientY:y}));
+  });
+},true);
 addEventListener('keydown',e=>{
   if(e.key.toLowerCase()!=='t'||e.metaKey||e.ctrlKey||e.altKey)return;
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
