@@ -76,9 +76,21 @@ p,li,dd{text-wrap:pretty}
 .top nav a:hover,.top .ext a:hover,.top nav a.on{border-color:currentColor}
 .top .ext{display:flex;gap:20px}
 .seg{display:flex;border:1.5px solid currentColor}
-.seg button{min-height:33px;padding:4px 11px 5px;font-weight:600;line-height:1.3}
+.seg button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:34px;padding:4px 12px 4px 10px;font-weight:600;line-height:1.3}
 .seg button:hover{background:rgba(255,255,255,.18)}
 .seg button[aria-pressed="true"]{background:var(--cover-fg);color:var(--cover)}
+/* a table lamp, on for Light and off for Dark. It switches when hovered, and again once a theme change has cleared. */
+.lamp{flex:none;width:22px;height:22px}
+@media(min-resolution:1.2dppx) and (max-resolution:1.3dppx){.lamp{width:26.4px;height:26.4px}} /* whole pixels per block at 125% */
+[data-set="dark"] :is(.l1,.l2,.l3){opacity:0}
+.l1{--n:0}.l2{--n:1}.l3{--n:2}
+[data-set="light"]:hover :is(.l1,.l2,.l3){animation:lamp-on .1s calc(var(--n)*.11s + .08s) backwards}
+[data-set="dark"]:hover :is(.l1,.l2,.l3){animation:lamp-off .1s calc((2 - var(--n))*.11s + .08s) backwards}
+[data-set="light"][aria-pressed="true"] :is(.l1,.l2,.l3){animation:lamp-lit .1s calc(var(--n)*.13s + .75s) backwards}
+[data-set="dark"][aria-pressed="true"] :is(.l1,.l2,.l3){animation:lamp-out .1s calc((2 - var(--n))*.13s + .75s) backwards}
+.paused .seg :is(.l1,.l2,.l3){animation:none!important}
+@keyframes lamp-on{from{opacity:0}}@keyframes lamp-lit{from{opacity:0}}
+@keyframes lamp-off{from,to{opacity:1}}@keyframes lamp-out{from,to{opacity:1}}
 .sweep{position:fixed;inset:0;z-index:300;width:100vw;height:100vh;pointer-events:none}
 .burger{display:none;font-weight:650;min-height:44px;text-decoration:underline;text-underline-offset:4px}
 .sprog{position:absolute;left:0;right:0;bottom:-1px;height:4px;background:var(--white);transform:scaleX(0);transform-origin:0 50%;pointer-events:none}
@@ -432,8 +444,15 @@ dialog.forming>:first-child{opacity:0}
   .cform{border-left:0;border-top:var(--hair);padding-left:0}
   .foot>div:nth-child(1){grid-column:1/-1}.foot>div:nth-child(2){grid-column:1/5}.foot>div:nth-child(3){grid-column:5/9}.foot .btn{grid-column:9/13}
 }
+@media(max-width:820px){.top .ext{display:none}.seg{margin-left:auto}} /* these links are in the menu */
+@media(min-width:621px) and (max-width:740px){ /* New data, Clear and Pause get a row of their own */
+  .ctl>:nth-child(1){grid-column:span 5}.ctl>:nth-child(2){grid-column:span 7}
+  .ctl>:nth-child(3){grid-column:1/-1;grid-auto-columns:1fr;border-left:0;border-top:var(--hair);min-height:0}
+}
 @media(max-width:620px){
-  .top{gap:0 14px}.top .ext{display:none}.seg{margin-left:auto}
+  .top{gap:0 14px}
+  /* phones: the lamp alone; the word stays for screen readers */
+  .seg button{width:46px;min-height:40px;padding:0}.seg span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .logo span{width:min-content;white-space:normal;font-size:14px;line-height:1.08}
   .quick{grid-template-columns:1fr 1fr}
   .quick>*:nth-child(odd){border-left:0;padding-left:var(--pad)}
@@ -464,7 +483,7 @@ dialog.forming>:first-child{opacity:0}
   .foot>div:nth-child(2){grid-column:1/7}.foot>div:nth-child(3){grid-column:7/13}.foot .btn{grid-column:1/-1;justify-self:start}
 }
 @media(max-width:350px){
-  .top{gap:0 9px}.logo{gap:8px}.logo span{font-size:13px}.seg button{padding-left:8px;padding-right:8px}
+  .top{gap:0 9px}.logo{gap:8px}.logo span{font-size:13px}
   .go a{font-size:14px;padding-left:9px}
   .chunk{grid-template-columns:minmax(0,1fr) 44px 34px;gap:8px}
 }
@@ -481,7 +500,7 @@ dialog.forming>:first-child{opacity:0}
     <a href="#about">About</a><a href="#work">Work</a><a href="#process">Process</a><a href="#experience">Experience</a><a href="#toolkit">Toolkit</a><a href="#education">Education</a><a href="#contact">Contact</a>
   </nav>
   <div class="ext"><a href="https://github.com/himanshuxbuilds" target="_blank" rel="noopener" aria-label="GitHub profile">GitHub</a><a href="https://linkedin.com/in/himanshupradhan86929" target="_blank" rel="noopener" aria-label="LinkedIn profile">LinkedIn</a><a href="Himanshu_Pradhan_CV.pdf" download>Download CV</a></div>
-  <div class="seg" role="group" aria-label="Theme" title="Press T to switch"><button type="button" data-set="light" aria-pressed="true">Light</button><button type="button" data-set="dark" aria-pressed="false">Dark</button></div>
+  <div class="seg" role="group" aria-label="Theme" title="Press T to switch"><button type="button" data-set="light" aria-pressed="true"><svg class="lamp" viewBox="0 0 22 22" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M6 0h10v2h-10zM6 2h2v2h-2zM14 2h2v2h-2zM4 4h2v2h-2zM16 4h2v2h-2zM4 6h2v2h-2zM16 6h2v2h-2zM2 8h18v2h-18zM10 10h2v2h-2zM10 12h2v2h-2zM10 14h2v2h-2zM10 16h2v2h-2zM10 18h2v2h-2zM4 20h14v2h-14z"/><path class="l1" d="M8 2h6v2h-6zM6 4h10v2h-10zM6 6h10v2h-10z"/><path class="l2" d="M2 12h2v2h-2zM18 12h2v2h-2z"/><path class="l3" d="M0 16h2v2h-2zM6 16h2v2h-2zM14 16h2v2h-2zM20 16h2v2h-2z"/></svg><span>Light</span></button><button type="button" data-set="dark" aria-pressed="false"><svg class="lamp" viewBox="0 0 22 22" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M6 0h10v2h-10zM6 2h2v2h-2zM14 2h2v2h-2zM4 4h2v2h-2zM16 4h2v2h-2zM4 6h2v2h-2zM16 6h2v2h-2zM2 8h18v2h-18zM10 10h2v2h-2zM10 12h2v2h-2zM10 14h2v2h-2zM10 16h2v2h-2zM10 18h2v2h-2zM4 20h14v2h-14z"/><path class="l1" d="M8 2h6v2h-6zM6 4h10v2h-10zM6 6h10v2h-10z"/><path class="l2" d="M2 12h2v2h-2zM18 12h2v2h-2z"/><path class="l3" d="M0 16h2v2h-2zM6 16h2v2h-2zM14 16h2v2h-2zM20 16h2v2h-2z"/></svg><span>Dark</span></button></div>
   <button class="burger" id="burger" type="button" aria-label="Open menu">Menu</button>
   <div class="sprog" id="sprog" aria-hidden="true"></div>
 </header>
