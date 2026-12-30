@@ -172,10 +172,8 @@ h1{font-weight:640;font-size:var(--t-h1);line-height:1.02;letter-spacing:-.025em
 .pm::before{content:'Open'}
 .open .pm::before{content:'Close'}
 .thumb{position:absolute;top:0;right:0;width:32.5%;height:100%;color:var(--acc);pointer-events:none}
-.open .thumb{visibility:hidden}
+.open .thumb{display:none}
 .open .proj-head{min-height:0;padding-top:clamp(28px,3vw,52px)}
-.open .proj-body{animation:unroll .65s cubic-bezier(.3,.2,.3,1)}
-@keyframes unroll{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
 .pad{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:36px var(--gut);padding:clamp(10px,1.4vw,24px) 0 clamp(48px,5vw,84px)}
 .txt{grid-column:1/7}
 .lede{font-weight:560;font-size:clamp(20px,1.9vw,30px);line-height:1.24;letter-spacing:-.01em;margin-bottom:clamp(24px,2.4vw,40px);max-width:26em}
@@ -261,6 +259,7 @@ h1{font-weight:640;font-size:var(--t-h1);line-height:1.02;letter-spacing:-.025em
 .proc-panel{grid-area:1/1}
 .proc-panel[hidden]{display:block!important;visibility:hidden}
 .proc-panel:not([hidden]){animation:unroll .55s cubic-bezier(.3,.2,.3,1)}
+@keyframes unroll{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
 .proc-panel h3{font-weight:640;font-size:var(--t-h3);line-height:1.1}
 .proc-panel p{margin:14px 0 18px}
 .proc-panel ul{border-top:var(--hair)}
@@ -962,7 +961,7 @@ function screen(cv,cellOf,fn,full){
   }
   new ResizeObserver(size).observe(cv);
   addEventListener('themechange',()=>{colour();draw(clock)});
-  live(cv,draw);
+  live(cv,draw);return draw;
 }
 const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 const wave=(a)=>.5+.5*Math.sin(a);
@@ -1230,7 +1229,9 @@ const THUMB={
   /* a voice */
   p2:(i,j,t,nx,ny)=>{const m=(ny-1)/2,a=Math.abs(Math.sin(i*.34+t*2.6)*Math.sin(i*.09-t*1.1))*(.35+.65*wave(t*.9+i*.05))*ny*.52;return Math.abs(j-m)<=a?.85:Math.abs(j-m)<=a+1?.35:.1}
 };
-$$('.thumb').forEach(c=>screen(c,()=>innerWidth<700?9:11,THUMB[c.dataset.t]));
+/* ink goes from 1 to 0 as the project opens: the squares shrink row by row, and grow back when it closes */
+$$('.thumb').forEach(c=>{const fn=THUMB[c.dataset.t];c.ink=1;
+  c.paint=screen(c,()=>innerWidth<700?9:11,(i,j,t,nx,ny)=>c.ink<1?fn(i,j,t,nx,ny)*clamp(c.ink*1.7-j/ny*.7,0,1):fn(i,j,t,nx,ny))});
 
 /* education: each step fills up once, then ripples */
 $$('.erow canvas').forEach((c,n)=>{let t0=0;screen(c,()=>innerWidth<900?9:14,(i,j,t,nx,ny)=>{
@@ -1290,7 +1291,9 @@ const soft=(()=>{
     const h=a.getAttribute('href'),el=document.getElementById(h.slice(1));if(!el)return;
     e.preventDefault();go(el,()=>{if(location.hash!==h)location.hash=h});
   });
-  return {go,stop};
+  /* the page changed height above the reader: move with it, and take a scroll in progress along */
+  const shift=d=>{const y=scrollY;scrollTo({top:y+d,behavior:'instant'});const m=scrollY-y;if(id){at+=m;aim+=m;if(trip)trip.from+=m}return m};
+  return {go,stop,shift};
 })();
 
 /* headings are uncovered as they arrive */
@@ -1410,7 +1413,7 @@ const rag=(()=>{
   replay($('#p1 .viz'),10500,()=>{if(isOpen)play()});
   const fit=()=>reserve([[qEl,SC.map(s=>s.q)],[aEl,SC.map(s=>s.a)]]);
   addEventListener('resize',()=>{if(isOpen)fit()});
-  return {start(){isOpen=true;fit();play()},stop(){isOpen=false;tok++}};
+  return {fit,start(){isOpen=true;fit();play()},stop(){isOpen=false;tok++}};
 })();
 
 /* ---------- project: interview bot, one domain at a time ---------- */
@@ -1439,7 +1442,7 @@ const iv=(()=>{
   replay($('#iv'),11000,()=>{if(isOpen)play(order[(order.indexOf(cur)+1)%3])});
   const fit=()=>reserve([[qEl,order.map(k=>D[k].q)],[aEl,order.map(k=>D[k].a)],[nEl,order.map(k=>D[k].n)]]);
   addEventListener('resize',()=>{if(isOpen)fit()});
-  return {start(){isOpen=true;fit();play(cur)},stop(){isOpen=false;tok++}};
+  return {fit,start(){isOpen=true;fit();play(cur)},stop(){isOpen=false;tok++}};
 })();
 
 /* ---------- project: shelf ---------- */
@@ -1483,28 +1486,77 @@ const shelf=(()=>{
 })();
 
 /* ---------- projects: one open at a time; its illustration starts when it is first on screen ---------- */
-const projs=$$('.proj'),V=projs.map(p=>({p0:gc,p1:rag,p2:iv,p3:shelf})[p.id]);
+const PJ=$$('.proj').map(p=>({p,head:$('.proj-head',p),body:$('.proj-body',p),viz:$('.viz',p),thumb:$('.thumb',p),demo:{p0:gc,p1:rag,p2:iv,p3:shelf}[p.id],on:false,busy:false,k:0,v:0}));
 const vizIO=new IntersectionObserver(es=>es.forEach(e=>{
-  if(!e.isIntersecting)return;vizIO.unobserve(e.target);V[projs.findIndex(p=>p.contains(e.target))].start();
+  if(!e.isIntersecting)return;vizIO.unobserve(e.target);PJ.find(o=>o.viz===e.target).demo.start();
 }),{threshold:.3});
-function setOpen(i){
-  projs.forEach((p,j)=>{
-    const on=i===j,was=p.classList.contains('open'),viz=$('.viz',p);
-    if(was&&!on){vizIO.unobserve(viz);V[j].stop()}
-    p.classList.toggle('open',on);$('.proj-body',p).hidden=!on;
-    $('.proj-head',p).setAttribute('aria-expanded',String(on));
-    if(on&&!was)vizIO.observe(viz);
-  });
-}
-projs.forEach((p,i)=>{
-  const h=$('.proj-head',p);
-  h.addEventListener('click',()=>{
-    /* closing a longer project above must not move the heading that was clicked */
-    const y=h.getBoundingClientRect().top;setOpen(p.classList.contains('open')?-1:i);
-    const d=h.getBoundingClientRect().top-y;if(d)scrollBy({top:d,behavior:'instant'});
-  });
-});
-setOpen(0);
+/* a project unrolls and rolls back up with its real height, so everything below rides on its edge.
+   k runs from 0 (closed) to 1 (open). A click halfway turns it round from where it is, at the speed it has. */
+const roll=(()=>{
+  let raf=0,last=0,held=0,owed=0,wide=innerWidth;
+  /* whole pixels, or whole screen pixels when the display is scaled by a fraction: the same steps the page scrolls in */
+  const px=v=>{const d=devicePixelRatio||1;return d%1?Math.round(v*d)/d:Math.round(v)};
+  const box=o=>{const s=getComputedStyle(o.head);return[o.head.getBoundingClientRect().height,parseFloat(s.paddingTop),parseFloat(s.paddingBottom)]};
+  /* the two resting shapes; nothing is painted in between. Closing starts at the bottom of the screen when the
+     panel reaches further down than that, so the whole movement can be seen. */
+  function measure(o){
+    o.body.hidden=false;o.p.classList.add('open');if(!o.on&&o.demo.fit)o.demo.fit();
+    const b=o.body.getBoundingClientRect();o.open=box(o);o.tall=o.on?clamp(innerHeight+40-b.top,0,b.height):b.height;
+    o.body.hidden=true;o.p.classList.remove('open');o.shut=box(o);
+    const t=o.thumb.getBoundingClientRect();o.th=[t.top-o.p.getBoundingClientRect().top,t.height];
+    if(o.on){o.body.hidden=false;o.p.classList.add('open')}
+  }
+  function shape(o){
+    const m=n=>o.shut[n]+(o.open[n]-o.shut[n])*o.k,h=px(m(0)),all=px(o.shut[0]+(o.open[0]+o.tall-o.shut[0])*o.k);
+    o.head.style.cssText=`min-height:0;height:${h}px;padding-top:${m(1)}px;padding-bottom:${m(2)}px`;
+    o.body.style.cssText=`height:${Math.max(0,all-h)}px;overflow:hidden;overflow:clip;opacity:${clamp(o.k/.3,0,1)}`;
+    o.thumb.style.cssText=`display:block;top:${o.th[0]}px;bottom:auto;height:${o.th[1]}px`;
+    o.thumb.ink=clamp(1-o.k/.45,0,1);o.thumb.paint(clock);
+  }
+  function rest(o){
+    o.busy=false;o.k=o.on?1:0;o.v=0;[o.head,o.body,o.thumb].forEach(e=>{e.style.cssText=''});
+    o.body.hidden=!o.on;if(!o.on){o.thumb.ink=1;o.thumb.paint(clock)}
+  }
+  const step=(o,dt)=>{
+    o.t+=dt;const s=Math.min(1,o.t/o.ms),to=o.on?1:0,m=o.v0*o.ms;
+    if(s>=1){rest(o);return}
+    o.k=clamp(o.from*(2*s*s*s-3*s*s+1)+m*(s*s*s-2*s*s+s)+to*(3*s*s-2*s*s*s),0,1);
+    o.v=(o.from*(6*s*s-6*s)+m*(3*s*s-4*s+1)+to*(6*s-6*s*s))/o.ms;shape(o);
+  };
+  /* when a project above changes height, the heading that was clicked must not move */
+  function still(fn){
+    const top=()=>PJ[held].p.getBoundingClientRect().top+scrollY;
+    if(!PJ.some((o,j)=>j<held&&o.busy)){fn();return}
+    const a=top();fn();owed+=top()-a;
+    if(Math.abs(owed)<.3)return;owed-=soft.shift(owed);if(Math.abs(owed)>1)owed=0;
+  }
+  function frame(now){
+    const dt=clamp(now-last,0,64);last=now;
+    still(()=>PJ.forEach(o=>{if(o.busy)step(o,paused?1e9:dt)}));
+    raf=PJ.some(o=>o.busy)?requestAnimationFrame(frame):0;if(!raf)root.style.overflowAnchor='';
+  }
+  addEventListener('resize',()=>{if(innerWidth===wide)return;wide=innerWidth;PJ.forEach(o=>{if(o.busy)rest(o)})});
+  const mark=(o,on)=>{
+    o.on=on;o.p.classList.toggle('open',on);o.head.setAttribute('aria-expanded',String(on));o.body.hidden=false;o.body.inert=!on;
+    if(on)vizIO.observe(o.viz);else{vizIO.unobserve(o.viz);o.demo.stop()}
+  };
+  PJ.forEach((o,j)=>{mark(o,j===0);rest(o)});
+  /* open project i, or none; the heading of project at was clicked */
+  return (i,at)=>{
+    const turn=PJ.filter((o,j)=>o.on!==(i===j)),fresh=turn.filter(o=>!o.busy);
+    held=at;owed=0;root.style.overflowAnchor='none';turn.forEach(o=>{o.busy=true});
+    still(()=>{
+      fresh.forEach(measure);
+      turn.forEach(o=>{
+        const on=o===PJ[i];mark(o,on);if(paused){rest(o);return}
+        o.from=o.k;o.t=0;o.ms=(on?700:600)*Math.max(.5,Math.sqrt(Math.abs((on?1:0)-o.k)));
+        o.v0=o.v||(on?.7:-.7)/o.ms;shape(o);
+      });
+    });
+    if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}
+  };
+})();
+PJ.forEach((o,i)=>o.head.addEventListener('click',()=>roll(o.on?-1:i,i)));
 
 /* ---------- process: one set of squares rearranges itself for each step ---------- */
 const flow=(()=>{
