@@ -1456,33 +1456,62 @@ const flow=(()=>{
 #...-----------........#
 #...------.............#
 ########################`];
-  const cv=$('#flow'),ctx=cv.getContext('2d'),CO=24,RO=16,N=260;
-  const goals=MAPS.map(m=>{const a=[];m.split('\n').forEach((r,j)=>[...r].forEach((c,i)=>{if(c!=='.')a.push({x:i,y:j,s:c==='-'?.34:.84,c:c==='o'?1:0})}));return a.map((p,i)=>[hash(i*3.7),p]).sort((a,b)=>a[0]-b[0]).map(p=>p[1])});
-  const sq=Array.from({length:N},(_,i)=>({x:hash(i)*CO,y:hash(i+500)*RO,s:0,c:0,fx:0,fy:0,fs:0,d:hash(i+90)*.45,g:goals[0][i%goals[0].length]}));
-  let t0=-9,W=0,H=0,first=true;
-  sq.forEach(q=>{q.fx=q.x;q.fy=q.y});
-  function draw(t){
+  const cv=$('#flow'),ctx=cv.getContext('2d'),CO=24,RO=16,PULL=7.5;
+  /* cells of each picture, ink and white apart */
+  const goals=MAPS.map(m=>{const a=[[],[]];m.split('\n').forEach((r,j)=>[...r].forEach((c,i)=>{if(c!=='.')a[c==='o'?1:0].push({x:i,y:j,s:c==='-'?.34:.84})}));return a});
+  /* a square keeps its colour for good. Spare squares sit stacked on others and split off when a picture needs more. */
+  const sets=[0,1].map(k=>Array.from({length:Math.max(...goals.map(g=>g[k].length))},(_,i)=>({x:hash(i+k*300)*CO,y:hash(i+k*300+500)*RO,s:0,vx:0,vy:0,vs:0,r:hash(i+90),wait:0,g:null,n:null})));
+  const all=sets.flat();
+  let W=0,H=0,id=0,last=0,seen=false,at=0;
+  /* pair squares with cells so that paths stay short and do not cross */
+  function pair(set,cells){
+    const by=(a,b)=>a.x-b.x||a.y-b.y,q=[...set].sort(by),c=[...cells].sort(by),n=q.length,to=q.map((_,k)=>c[Math.floor(k*c.length/n)]);
+    for(let pass=0;pass<4;pass++)for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)
+      if((q[a].x-q[b].x)*(to[a].x-to[b].x)+(q[a].y-q[b].y)*(to[a].y-to[b].y)<0){const t=to[a];to[a]=to[b];to[b]=t}
+    q.forEach((p,k)=>{p.n=to[k]});
+  }
+  const settle=()=>all.forEach(q=>{q.g=q.n;q.wait=q.vx=q.vy=q.vs=0;q.x=q.g.x;q.y=q.g.y;q.s=q.g.s});
+  /* each square is pulled to its cell by a spring, so a change of step bends its path instead of restarting it */
+  function move(dt){
+    const w=PULL,e=Math.exp(-w*dt);let busy=false;
+    for(const q of all){
+      if(q.g!==q.n){if((q.wait-=dt)<=0)q.g=q.n;busy=true}
+      if(!q.g)continue;
+      let d=q.x-q.g.x,t=(q.vx+w*d)*dt;q.x=q.g.x+(d+t)*e;q.vx=(q.vx-w*t)*e;
+      const dx=d;d=q.y-q.g.y;t=(q.vy+w*d)*dt;q.y=q.g.y+(d+t)*e;q.vy=(q.vy-w*t)*e;
+      const dy=d;d=q.s-q.g.s;t=(q.vs+w*d)*dt;q.s=q.g.s+(d+t)*e;q.vs=(q.vs-w*t)*e;
+      if(Math.abs(dx)+Math.abs(dy)+Math.abs(d)>.004)busy=true;
+    }
+    return busy;
+  }
+  function paint(t){
     if(!W)return;
-    if(first){first=false;t0=reduce?-9:t}
     ctx.clearRect(0,0,W,H);
     const c=Math.min(W/CO,H/RO),ox=(W-c*CO)/2,oy=(H-c*RO)/2,ink=getComputedStyle(cv).color;
-    for(let pass=0;pass<2;pass++){
-      ctx.fillStyle=pass?WHITE:ink;
-      for(const q of sq){
-        if(q.g.c!==pass)continue;
-        const u=paused?1:clamp((t-t0-q.d)/.75,0,1),e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;
-        q.x=q.fx+(q.g.x-q.fx)*e;q.y=q.fy+(q.g.y-q.fy)*e;q.s=q.fs+(q.g.s-q.fs)*e;
-        const s=c*q.s*(1+(q.g.c?.13:.05)*Math.sin(t*(q.g.c?3.2:1.6)+q.g.x*.5+q.g.y*.3))*(1-.35*Math.sin(Math.PI*u));
+    sets.forEach((set,k)=>{
+      ctx.fillStyle=k?WHITE:ink;
+      for(const q of set){
+        const s=c*q.s*(1+(k?.13:.05)*Math.sin(t*(k?3.2:1.6)+q.x*.5+q.y*.3))*(1-.28*Math.min(1,Math.hypot(q.vx,q.vy)/22));
         ctx.fillRect(ox+(q.x+.5)*c-s/2,oy+(q.y+.5)*c-s/2,s,s);
       }
-    }
+    });
   }
+  /* while squares travel they are drawn on every frame; at rest the shared clock is enough */
+  function frame(now){
+    const dt=Math.min(now-last,40)/1000;last=now;let busy=false;
+    if(paused)settle();else busy=move(Math.max(dt,0));
+    paint(clock+Math.min(Math.max(now-lastT,0),66)/1000);
+    id=busy?requestAnimationFrame(frame):0;
+  }
+  function run(){if(paused){settle();paint(clock)}else if(!id){last=performance.now();id=requestAnimationFrame(frame)}}
   function go(i){
-    const g=goals[i];sq.forEach((q,n)=>{q.fx=q.x;q.fy=q.y;q.fs=q.s;q.g=g[n%g.length]});t0=clock;if(paused)draw(clock);
+    const back=i<at;at=i;sets.forEach((set,k)=>pair(set,goals[i][k]));
+    all.forEach(q=>{const x=clamp(q.x/CO,0,1);q.wait=.22*(back?1-x:x)+.07*q.r});
+    if(seen)run();
   }
-  new ResizeObserver(()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w||(w===W&&h===H))return;W=w;H=h;const d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw(clock)}).observe(cv);
-  addEventListener('themechange',()=>draw(clock));
-  live(cv,draw);
+  new ResizeObserver(()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w||(w===W&&h===H))return;W=w;H=h;const d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);paint(clock)}).observe(cv);
+  addEventListener('themechange',()=>paint(clock));
+  live(cv,t=>{if(!seen){seen=true;run()}else if(paused&&all.some(q=>q.g!==q.n))settle();if(!id)paint(t)});
   return go;
 })();
 
