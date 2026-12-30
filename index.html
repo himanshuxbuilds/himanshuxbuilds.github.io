@@ -390,7 +390,7 @@ dialog.forming>:first-child{opacity:0}
 .toast{position:fixed;inset:auto auto 76px 50%;transform:translateX(-50%);margin:0;border:0;background:var(--ink);color:var(--white);padding:12px 16px;font:600 15px/1.4 var(--font);max-width:90vw}
 
 @media(min-width:1001px) and (min-height:700px) and (prefers-reduced-motion:no-preference){
-  .js .pin{height:330vh;padding-top:0;padding-bottom:0}
+  .js .pin{height:380vh;padding-top:0;padding-bottom:0}
   .js .pin-in{position:sticky;top:var(--top);height:calc(100vh - var(--top));display:flex;flex-direction:column;justify-content:center;padding-bottom:3vh}
   .js #flow{height:min(36vw,56vh)}
 }
@@ -1119,28 +1119,23 @@ $$('.erow canvas').forEach((c,n)=>{let t0=0;screen(c,()=>innerWidth<900?9:14,(i,
   if(!t0)t0=t;const up=reduce?1:clamp((t-t0)*1.3-n*.12-(1-(j+1)/ny)*.7,0,1);
   return up*clamp((j+1)/ny*.78+.14+.13*Math.sin(i*.5+j*.45-t*1.5+n),.12,1)})});
 
-/* soft scrolling: the wheel sets where to go, the page eases there at a limited speed.
+/* soft scrolling: the wheel moves its full distance at any speed; only the start and stop are eased.
    Touch, keyboard and scrollbar stay with the browser, and so does everything under reduced motion. */
 const soft=(()=>{
-  const EASE=.11,GAIN=1,LEAD=.4;
+  const EASE=.1;
   let id=0,at=0,aim=0,v=0,last=0,trip=null;
   const max=()=>root.scrollHeight-root.clientHeight,put=y=>{at=y;scrollTo({top:y,behavior:'instant'})};
   const stop=()=>{cancelAnimationFrame(id);id=0;v=0;trip=null};
-  /* screens per second; slower while the four steps are held in place */
-  function limit(){
-    const p=$('#pin'),b=p.getBoundingClientRect();
-    return innerHeight*(b.top<innerHeight*.1&&b.bottom>innerHeight&&getComputedStyle(p.firstElementChild).position==='sticky'?1.2:2.8);
-  }
   function frame(now){
     if(Math.abs(scrollY-at)>3){stop();return} /* something else moved the page */
-    const dt=clamp((now-last)/1000,.001,.05);last=now;
+    const dt=clamp((now-last)/1000,.001,.1);last=now;
     if(trip){
       const q=clamp((now-trip.t0)/trip.ms,0,1),k=q<.5?4*q*q*q:1-Math.pow(2-2*q,3)/2,to=trip.to();
       put(trip.from+(to-trip.from)*k);
       if(q>=1){const end=trip.end;stop();if(end)end();return}
     }else{
       /* critically damped: starts gently, never overshoots */
-      const m=limit(),w=2/EASE,x=w*dt,ex=1/(1+x+.48*x*x+.235*x*x*x),gap=clamp(at-aim,-m*EASE,m*EASE),t=(v+w*gap)*dt;
+      const w=2/EASE,x=w*dt,ex=1/(1+x+.48*x*x+.235*x*x*x),gap=at-aim,t=(v+w*gap)*dt;
       v=(v-w*t)*ex;const y=at-gap+(gap+t)*ex;
       if(Math.abs(aim-y)<.4&&Math.abs(v)<8){put(aim);stop();return}
       put(y);
@@ -1159,7 +1154,7 @@ const soft=(()=>{
       if(trip)stop();
       if(!id){start();aim=at}
       if((aim-at)*dy<0){aim=at;v=0}
-      const lead=limit()*LEAD;aim=clamp(clamp(aim+dy*GAIN,at-lead,at+lead),0,max());
+      aim=clamp(aim+dy,0,max());
     },{passive:false});
     ['pointerdown','keydown','touchstart'].forEach(n=>addEventListener(n,()=>{if(id)stop()},{passive:true,capture:true}));
   }
